@@ -22,6 +22,31 @@ if (!isSupabaseConfigured) {
   console.warn(missingConfigMessage);
 }
 
+// Fallback in-memory storage for Supabase if localStorage is blocked by browser policies
+const inMemoryStorage = (() => {
+  const store: Record<string, string> = {};
+  return {
+    getItem: (key: string) => store[key] || null,
+    setItem: (key: string, value: string) => {
+      store[key] = value;
+    },
+    removeItem: (key: string) => {
+      delete store[key];
+    },
+  };
+})();
+
+function isLocalStorageAvailable() {
+  try {
+    const testKey = "__storage_test__";
+    localStorage.setItem(testKey, testKey);
+    localStorage.removeItem(testKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function createUnavailableClient(): SupabaseClient {
   const reject = () => Promise.reject(new Error(missingConfigMessage));
 
@@ -45,5 +70,15 @@ function createUnavailableClient(): SupabaseClient {
 }
 
 export const supabase = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey)
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        storage:
+          typeof window !== "undefined" && isLocalStorageAvailable()
+            ? localStorage
+            : inMemoryStorage,
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    })
   : createUnavailableClient();

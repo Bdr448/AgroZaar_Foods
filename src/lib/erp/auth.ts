@@ -111,7 +111,21 @@ if (typeof window !== "undefined" && isSupabaseConfigured && !initialized) {
     })
     .catch(console.warn);
 
+  let eventCount = 0;
+  let lastEventTime = 0;
+
   supabase.auth.onAuthStateChange((_event, session) => {
+    const now = Date.now();
+    if (now - lastEventTime > 1000) {
+      eventCount = 0;
+      lastEventTime = now;
+    }
+    eventCount++;
+    if (eventCount > 10) {
+      console.warn("Rate limit exceeded for auth state change events. Halting listeners.");
+      return;
+    }
+
     if (session?.user) {
       fetchUserProfileDeferred(session.user.id, session.user.email || "");
     } else {
